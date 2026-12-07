@@ -310,15 +310,14 @@ body,
   overflow-y: auto;
   overflow-x: hidden;
   padding: 8px 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .mg-sider-scroll::-webkit-scrollbar {
-  width: 5px;
-}
-
-.mg-sider-scroll::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: var(--mg-border-strong);
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .mg-sider-menu {
@@ -757,13 +756,18 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 10px;
+  height: 28px;
+  max-width: 220px;
+  padding: 0 11px;
   border: 1px solid var(--mg-border);
   border-radius: 999px;
-  background: var(--mg-surface);
+  background: var(--mg-surface-subtle);
   color: var(--mg-text-2);
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .mg-tenant-dot {
@@ -771,6 +775,7 @@ body,
   height: 6px;
   border-radius: 999px;
   background: #10b981;
+  flex-shrink: 0;
 }
 
 /* 卡片、表格与行内编码样式 */
@@ -1145,6 +1150,9 @@ body,
 
 .mg-tenant-id {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* MetaOS 应用窗口大约 1100–1280px，顶栏和内容按这个宽度收紧，而不是按全屏桌面排。 */
@@ -1181,12 +1189,14 @@ body,
     gap: 6px;
   }
 
+  .mg-tenant-pill {
+    max-width: 156px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
   .mg-tenant-id {
-    display: inline-block;
-    max-width: 9.5em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    vertical-align: bottom;
+    max-width: 100%;
   }
 
   .mg-user-name {

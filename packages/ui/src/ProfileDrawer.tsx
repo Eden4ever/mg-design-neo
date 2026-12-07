@@ -63,7 +63,18 @@ export function ProfileDrawer({ open, onClose, session, onLogout }: ProfileDrawe
 
           <Descriptions bordered size="small" column={1}>
             <Descriptions.Item label="所属租户">
-              <span className="mg-code">{user.tenantId}</span>
+              {session.tenantName || user.tenantName ? (
+                <Space direction="vertical" size={2}>
+                  <Text strong>{session.tenantName || user.tenantName}</Text>
+                  <Text type="secondary" copyable style={{ fontSize: 11.5, fontFamily: 'ui-monospace, Menlo, monospace' }}>
+                    {user.tenantId}
+                  </Text>
+                </Space>
+              ) : (
+                <Text copyable style={{ fontSize: 12, fontFamily: 'ui-monospace, Menlo, monospace' }}>
+                  {user.tenantId}
+                </Text>
+              )}
             </Descriptions.Item>
             <Descriptions.Item label="登录方式">
               {session.embedded ? <Tag color="blue">MetaOS 窗口票据</Tag> : <Tag color="purple">独立 OIDC</Tag>}

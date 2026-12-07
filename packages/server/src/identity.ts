@@ -25,6 +25,7 @@ export interface ContextRecheckResult {
   hostSession?: HostSession;
   applicationRoleCodes?: string[];
   displayName?: string;
+  tenantName?: string;
 }
 
 export interface DelegatedTokenResult {
@@ -133,6 +134,8 @@ export class IdentityService {
   private readonly allowedParentOriginList: string[];
   private readonly allowedChildOriginList: string[];
   private readonly distributedLock: DistributedLock;
+  private readonly tenantNameCache = new Map<string, string>();
+  private readonly tenantNameAttemptedAt = new Map<string, number>();
 
   constructor(store: ShellStore, access: AccessService, metaos: MetaosClient, options: IdentityServiceOptions = {}) {
     this.store = store;
@@ -258,6 +261,7 @@ export class IdentityService {
     if (!consumed) {
       throw lastError ?? shellError(401, 'invalid_ticket', '启动票据校验失败', { stage: 'consume_ticket' });
     }
+    this.rememberTenantName(consumed.tenantId, consumed.tenantName);
 
     const before = (await this.access.usersIn(consumed.tenantId)).length;
     const user = await this.access.admit({ ...consumed, embedded: true });
@@ -281,6 +285,7 @@ export class IdentityService {
     tokens: { accessToken: string; refreshToken?: string | null; expiresIn?: number; idToken?: string | null },
   ): Promise<{ session: Session; user: User }> {
     const user = await this.access.admit({ ...identity, embedded: false, metaosSid: identity.metaosSid ?? null });
+    this.rememberTenantName(identity.tenantId, identity.tenantName);
     const expiresAt = typeof tokens.expiresIn === 'number' ? Date.now() + tokens.expiresIn * 1000 : null;
     const session = await this.createSession(user, {
       embedded: false,
@@ -446,6 +451,7 @@ export class IdentityService {
         return false;
       }
       if (result.hostSession) session.hostSession = result.hostSession;
+      this.rememberTenantName(session.tenantId, result.tenantName);
       if (result.displayName && result.displayName !== user.displayName) {
         user.displayName = result.displayName;
         user.updatedAt = Date.now();
@@ -474,6 +480,38 @@ export class IdentityService {
         upstreamStatus: known.upstreamStatus,
         traceId: known.traceId,
       });
+    }
+  }
+
+  rememberTenantName(tenantId: string, tenantName?: string | null): void {
+    const trimmed = typeof tenantName === 'string' ? tenantName.trim() : '';
+    if (tenantId && trimmed) {
+      this.tenantNameCache.set(tenantId, trimmed);
+    }
+  }
+
+  getTenantName(tenantId: string): string | undefined {
+    return this.tenantNameCache.get(tenantId);
+  }
+
+  async resolveTenantName(session: Session, user: User): Promise<string | undefined> {
+    const cached = this.tenantNameCache.get(user.tenantId);
+    if (cached) return cached;
+    if (!session.embedded || !session.metaosSid) return undefined;
+    const now = Date.now();
+    const lastAttempt = this.tenantNameAttemptedAt.get(user.tenantId) ?? 0;
+    if (now - lastAttempt < 5 * 60_000) return undefined;
+    this.tenantNameAttemptedAt.set(user.tenantId, now);
+    try {
+      const result = await this.metaos.context({
+        username: user.username,
+        metaosSid: session.metaosSid,
+        tenantId: session.tenantId,
+      });
+      this.rememberTenantName(user.tenantId, result.tenantName);
+      return this.tenantNameCache.get(user.tenantId);
+    } catch {
+      return undefined;
     }
   }
 

@@ -13,6 +13,7 @@ export interface ShellMenu {
 export interface ShellUser {
   id: string;
   tenantId: string;
+  tenantName?: string;
   businessUserId: string;
   username: string;
   displayName: string;
@@ -50,6 +51,7 @@ export interface ShellSession {
   embedded: boolean;
   csrfToken?: string;
   hostSession: ShellHostSession | null;
+  tenantName?: string;
   user: ShellUser;
   menus: ShellMenu[];
   permissions: string[];

@@ -37,6 +37,7 @@ export interface SessionPolicy {
 export interface Identity {
   issuer: string;
   tenantId: string;
+  tenantName?: string;
   subjectId: string;
   username: string;
   displayName?: string;

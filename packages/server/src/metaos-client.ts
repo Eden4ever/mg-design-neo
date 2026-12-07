@@ -125,9 +125,18 @@ export class HttpMetaosClient implements MetaosClient {
       });
     }
 
+    const tenantObj = (data.tenant || {}) as Record<string, unknown>;
+    const tenantName =
+      typeof tenantObj.name === 'string' && tenantObj.name.trim()
+        ? tenantObj.name.trim()
+        : typeof data.tenant_name === 'string' && data.tenant_name.trim()
+          ? data.tenant_name.trim()
+          : undefined;
+
     return {
       issuer: this.issuer,
       tenantId: String(data.tenant_id || tenantId),
+      tenantName,
       subjectId,
       username,
       displayName: typeof data.display_name === 'string' && data.display_name ? data.display_name : username,
@@ -174,11 +183,20 @@ export class HttpMetaosClient implements MetaosClient {
           ? userObj.name
           : undefined;
 
+    const tenantObj = (data.tenant || {}) as Record<string, unknown>;
+    const tenantName =
+      typeof tenantObj.name === 'string' && tenantObj.name.trim()
+        ? tenantObj.name.trim()
+        : typeof data.tenant_name === 'string' && data.tenant_name.trim()
+          ? data.tenant_name.trim()
+          : undefined;
+
     return {
       active,
       hostSession,
       applicationRoleCodes: rawRoles.length > 0 ? applicationRoleCodes : undefined,
       displayName,
+      tenantName,
     };
   }
 
@@ -538,9 +556,12 @@ export class HttpMetaosClient implements MetaosClient {
       .filter((role) => role.effective === true && typeof role.code === 'string')
       .map((role) => String(role.code));
 
+    const tenantName = typeof tenantObj.name === 'string' && tenantObj.name.trim() ? tenantObj.name.trim() : undefined;
+
     return {
       issuer: this.issuer,
       tenantId,
+      tenantName,
       subjectId,
       username: String(userObj.username || subjectId),
       displayName: String(userObj.display_name || userObj.username || subjectId),

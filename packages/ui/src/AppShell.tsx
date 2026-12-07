@@ -309,6 +309,9 @@ export function AppShell({
   }
 
   const userInitial = (user?.displayName || user?.username || 'U').trim().slice(0, 1);
+  const tenantName = (activeSession?.tenantName || user?.tenantName || '').trim();
+  const isUuidLike = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
+  const displayTenantLabel = tenantName || (user?.tenantId && !isUuidLike(user.tenantId) ? user.tenantId : '');
   const isDark = preferences.mode === 'dark';
   const isFluid = preferences.contentWidth === 'fluid' || hasSideSider;
 
@@ -320,11 +323,13 @@ export function AppShell({
 
   const rightActions = (
     <div className="mg-nav-right">
-      {user ? (
-        <span className="mg-tenant-pill" title={`当前租户：${user.tenantId}`}>
-          <span className="mg-tenant-dot" />
-          <span className="mg-tenant-id">{user.tenantId}</span>
-        </span>
+      {user && displayTenantLabel ? (
+        <Tooltip title={tenantName ? `当前租户：${tenantName}` : `当前租户：${user.tenantId}`}>
+          <span className="mg-tenant-pill">
+            <span className="mg-tenant-dot" />
+            <span className="mg-tenant-id">{displayTenantLabel}</span>
+          </span>
+        </Tooltip>
       ) : null}
 
       <Tooltip title={isDark ? '切换白天模式' : '切换黑夜模式'}>
@@ -717,7 +722,7 @@ export function AppShell({
         <div className="mg-shell-root" data-mg-theme={preferences.mode} style={rootStyle}>
           {tenantSettings?.watermarkEnabled && user ? (
             <Watermark
-              content={[user.displayName, user.tenantId]}
+              content={[user.displayName, tenantName || user.username]}
               font={{ color: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)', fontSize: 13 }}
             >
               {shellContent}

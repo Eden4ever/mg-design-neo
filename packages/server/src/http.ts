@@ -288,10 +288,11 @@ export function createShell(manifest: AppManifest, metaos: MetaosClient, options
             return true;
           }
         }
-        const [menus, permissions, tenantSettings] = await Promise.all([
+        const [menus, permissions, tenantSettings, tenantName] = await Promise.all([
           menu.visibleForUser(user),
           access.permissionsOf(user),
           settings.getForTenant(user.tenantId),
+          identity.resolveTenantName(session, user),
         ]);
         const csrfToken = cookieValue(req.headers.cookie, 'mg_csrf') || undefined;
         sendJson(res, 200, {
@@ -299,7 +300,8 @@ export function createShell(manifest: AppManifest, metaos: MetaosClient, options
           embedded: session.embedded,
           csrfToken,
           hostSession: session.hostSession,
-          user,
+          ...(tenantName ? { tenantName } : {}),
+          user: tenantName ? { ...user, tenantName } : user,
           menus,
           permissions,
           settings: tenantSettings,
