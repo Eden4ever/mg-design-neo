@@ -25,17 +25,11 @@ jobs:
       - name: 安装依赖
         run: npm ci --no-audit --no-fund
 
-      - name: Lint
-        run: npm run lint
+      - name: 类型检查
+        run: npm run typecheck
 
-      - name: 构建（壳 + 应用，单文件产物）
-        run: npm run build
-
-      - name: 单元测试（含构建产物契约）
+      - name: 单元测试
         run: npm test
 
-      - name: 存档产物
-        uses: actions/upload-artifact@v4
-        with:
-          name: token-one-dist
-          path: apps/token-one/dist/
+      - name: 构建（UI 校验 + 示例应用）
+        run: npm run build

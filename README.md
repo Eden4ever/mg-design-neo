@@ -1,78 +1,80 @@
 # mg-design-neo
 
-MetaOS 前端公共壳（shell）与各应用前端。基于 **Vue 3 + Element Plus**，构建产物是**自包含单文件 HTML** —— 因为线上 nginx 就是 `alias` 一个 `index.html`。
+MetaOS 原生应用的**开箱即用全栈架构**（React + Node.js 版若依底座）。业务应用只需声明自己的业务菜单、权限和业务页面，即可直接获得 MetaOS 统一认证、多租户隔离、完整系统管理四件套（用户 / 角色与权限树 / 数据字典 / 操作审计日志）与跨应用用户委托能力。
 
-```
-packages/shell/     @mg/shell —— 公共壳：布局骨架、平台桥接、请求/会话、设计令牌
-apps/token-one/     @mg/app-token-one —— 首个接入应用（生产在跑）
-eslint.config.js    共享 lint 规则（Vue + 浏览器/Node 双环境）
+技术栈：**TypeScript、React 19、Vite、Ant Design 5、Node.js >= 22、Drizzle ORM (PostgreSQL)**。完整 MetaOS 接入协议见 [docs/metaos-integration-guide.md](docs/metaos-integration-guide.md)。
+
+## 开箱即用能力
+
+- **多租户隔离与入口准入**：按 `tenant_id` 全表隔离，MetaOS 应用角色仅作入口；租户首位用户自动成为租户管理员，禁止移除或停用最后一名活跃管理员；复合业务用户标识遵循 `SHA256(oidcIssuer):tenantId:subjectId`。
+- **完整系统管理四件套（前后端一体内置）**：
+  - **用户管理**（`UsersPage`）：查询筛选、启用/停用、租户管理员转授、批量角色分配。
+  - **角色管理**（`RolesPage`）：角色 CRUD + 按业务模块分组的 Ant Design 权限树勾选。
+  - **数据字典**（`DictsPage`）：主从式字典类型 / 字典项 CRUD，配套 `useDict()` 与 `<DictTag />`。
+  - **操作审计日志**（`AuditsPage`）：自动记录租户管理操作，支持关键词检索与服务端分页。
+- **双模式持久化（内存即跑 + Drizzle PostgreSQL）**：
+  - 开发与测试默认使用零配置 `MemoryShellRepository`。
+  - 生产环境一行接入 `createDrizzleRepository(pool)`，通过 `drizzle-kit` 管理 8 张壳表迁移。
+- **MetaOS 协议全对齐**：
+  - 窗口票据登录（`EmbeddedLaunch` + 完整 10 类双向 `postMessage` + 30s 宿主复核 + `metaos:app-activity`）与独立 OIDC（PKCE S256 + 并发串行 Refresh 锁 + `form-urlencoded` Back-Channel Logout）。
+  - 跨应用用户委托零前端凭据暴露（`shell.callRuntime`）与被调用方 `/integration/metaos/**` RS256 验签防重放（`RuntimeIdentityVerifier`）。
+- **业务提效组件**：极简顶栏 + 下拉二级菜单 `AppShell`（自动渲染系统管理页）、`<Perm code="..." />`、`usePermission()`、`useDict()`、`<DictTag />`、`<EmbeddedLaunch />`。
+
+## 目录
+
+```text
+docs/               MetaOS 接入与跨应用委托规范手册（含线上实测记录）
+packages/server/    @mg-design/server（Drizzle PG Schema、RBAC/字典/审计/MetaOS 内核）
+packages/ui/        @mg-design/ui（React 19 + AntD 5 顶栏壳、系统管理四件套与窗口桥接）
+apps/demo/          只写业务页与 1 个委托接口的标准示例应用
 ```
 
-## 快速开始
+## 快速接入
+
+```ts
+import { Pool } from 'pg';
+import { createDrizzleRepository, createShell, HttpMetaosClient } from '@mg-design/server';
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const metaos = new HttpMetaosClient({
+  issuer: 'http://metaos.meta-gravity.com',
+  runtimeBaseUrl: 'http://metaos-runtime.meta-gravity.com',
+  serviceClientId: 'metaos-demo-service',
+  serviceClientSecret: process.env.METAOS_SERVICE_SECRET!,
+  allowInsecureHttp: true, // 生产请使用 HTTPS 并关闭
+});
+
+const shell = createShell(
+  {
+    appId: 'demo',
+    title: '示例应用',
+    basePath: '/demo',
+    entryRole: 'member',
+    permissions: [{ code: 'demo:view', name: '查看业务', group: '业务中心' }],
+    menus: [{ key: 'home', label: '首页', permission: 'demo:view' }],
+  },
+  metaos,
+  {
+    repository: createDrizzleRepository(pool), // 省略则使用内存仓储
+    identity: {
+      parentOrigin: 'http://metaos.meta-gravity.com',
+      childOrigin: 'http://demo.meta-gravity.com',
+    },
+  },
+);
+```
+
+## 常用命令
 
 ```bash
-npm ci                  # 安装 workspace 依赖
-npm run dev:token-one   # 本地开发，:5173，/token-one 透传到生产
-npm run check           # lint + build + test
-npm run build           # 只构建 token-one → apps/token-one/dist/
+# 全量校验（TypeScript 类型检查 + 单元测试 + UI/Demo 构建）
+npm run check
+
+# 生成 / 推送 Drizzle PostgreSQL 迁移（需配置 DATABASE_URL）
+npm run db:generate -w @mg-design/server
+npm run db:push -w @mg-design/server
+
+# 启动示例应用前后端
+npm run server -w @mg-design/app-demo
+npm run dev -w @mg-design/app-demo
 ```
-
-产物：
-
-| 文件 | 体积 | 说明 |
-|---|---|---|
-| `apps/token-one/dist/index.html` | ~1.45 MB（gzip 403 KB） | 主界面，含 Element Plus |
-| `apps/token-one/dist/embedded/launch/index.html` | ~72 KB（gzip 29 KB） | 窗口启动页，刻意不引 Element Plus |
-
-## 壳的契约
-
-应用只写业务，平台相关的四件事全部由壳提供：
-
-```js
-import { AppShell } from '@mg/shell/components';   // 布局骨架
-import { createHttp, installShellBridge, useSession, fmtYuan } from '@mg/shell';  // 纯 JS，可在 Node 里导入
-
-const http = createHttp({ basePath: '/token-one' });   // Cookie、401 → 通知宿主、错误归一
-const { state, load } = useSession(http);              // me / loading / error / isAdmin
-```
-
-| 模块 | 职责 |
-|---|---|
-| `components/AppShell.vue` | 46px 顶栏、导航高亮、角色标签与用户胶囊、loading/error 态、内容插槽。props：`title` `tabs` `active` `user` `loading` `error`；emit：`select` `retry` |
-| `components/PageCard.vue` | 统一卡片（标题 / 说明 / 右上操作插槽） |
-| `platform/bridge.js` | `metaos:app-ready`、活动上报（15s 节流）、30s 会话心跳、`request-close → close-approved`。**平台契约，别在应用里重写** |
-| `data/http.js` | `createHttp({basePath})`：`credentials: include`、`no-store`、401 处理、`HttpError` |
-| `data/session.js` | `useSession(http)`：当前用户 + 角色 gate |
-| `utils/format.js` | `fmtYuan`（微元 → 元）、`fmtNum`、`fmtPrice` |
-| `styles/tokens.css` | 设计令牌 + Element Plus 变量映射，改这里全线生效 |
-| `styles/layout.css` | `mg-` 前缀的布局与原子类（`.mg-card` `.mg-mono` `.mg-kpi-val` …） |
-
-**刻意不做**：不引 vue-router（单窗口多页签，`state.tab` + 动态组件足够，引路由会让 nginx `try_files` 与 iframe history 复杂化）；不引 Pinia；不做业务组件库（KPI 卡这类只有两个应用用的东西留在应用里）。
-
-## 接入新应用
-
-1. `mkdir apps/<app>`，`package.json` 依赖 `@mg/shell: "*"` + `vue` + `element-plus` + `vite` + `@vitejs/plugin-vue` + `vite-plugin-singlefile`
-2. `src/main.js` 依次引入 `element-plus/dist/index.css` → `@mg/shell/styles/tokens.css` → `@mg/shell/styles/layout.css`
-3. `App.vue` 用 `<AppShell :tabs="TABS" :user="me" @select="..." />` 包住业务视图
-4. 启动页直接复用 `embedded/launch` 的结构，把 `LaunchApp.vue` 里的 exchange 地址换成自己的前缀
-5. 在根 `package.json` 的 `build` 脚本里加一行 workspace
-
-## 版本与升级
-
-- 壳与应用的版本都在各自 `package.json` 里，壳当前 `0.1.0`
-- 壳改动会影响所有应用，因此**每次改动都要跑 `npm run check`**，并在 PR 里列出受影响的 app
-- 将来应用数量变多、需要独立发布时，再把 `packages/shell` 发到内网 registry；现在用 workspace 链接即可
-
-## 已知取舍
-
-| 项 | 现状 | 后续 |
-|---|---|---|
-| 单文件体积 | Element Plus 全量内联 → 1.45 MB | P3 用 `unplugin-vue-components` 按需引入，目标 < 700 KB |
-| 视觉回归 | 靠人工比对 | P2 接入 Playwright 截图对比 |
-| 启动页 | 已独立（不引 EP），72 KB | — |
-
-## 迁移背景
-
-token-one 的界面原本是**手写的 843 行单文件 HTML**（内联 CSS + 一段经典 `<script>`，无框架、无构建），只存在于生产服务器的 `/data/metaos/apps/token-one/dist/`，没有任何版本控制，服务器上还留着 4 个互不相同的副本。
-
-2026-11-30 完成迁移：先无损拆分成 `模板 + css + js` 并逐字节验证（SHA-256 与原文件一致），再重写为 Vue 3 + Element Plus，路径约定与 nginx alias 保持不变。

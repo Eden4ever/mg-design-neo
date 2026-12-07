@@ -1,0 +1,79 @@
+# ==============================================================================
+# MetaOS 原生窗口应用（mg-design-neo）Nginx 子路径部署模板
+# 直接对齐线上 metaos.meta-gravity.com /etc/nginx/conf.d/metaos-apps/*.conf 规范
+# 使用方式：将 {{APP_CODE}}（如 demo）与 {{BACKEND_PORT}}（如 5190）替换为实际值
+# ==============================================================================
+
+location = /{{APP_CODE}} {
+    return 308 /{{APP_CODE}}/;
+}
+
+# 1. MetaOS 窗口启动页（禁止缓存 + 显式允许固定 MetaOS 宿主嵌入）
+location = /{{APP_CODE}}/embedded/launch {
+    alias /data/metaos/apps/{{APP_CODE}}/dist/index.html;
+    default_type text/html;
+    add_header Cache-Control "no-store" always;
+    add_header Content-Security-Policy "frame-ancestors 'self' http://metaos.meta-gravity.com; object-src 'none'; base-uri 'self'" always;
+}
+
+# 2. 壳认证、系统管理、目录代理与 Back-Channel Logout 接口
+location ^~ /{{APP_CODE}}/shell/ {
+    proxy_pass http://127.0.0.1:{{BACKEND_PORT}};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_read_timeout 60s;
+}
+
+# 3. 兼容规范参考路径（/sso/embedded/exchange、/sso/session、/oidc/backchannel-logout）
+location ^~ /{{APP_CODE}}/sso/ {
+    proxy_pass http://127.0.0.1:{{BACKEND_PORT}};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+}
+
+location = /{{APP_CODE}}/oidc/backchannel-logout {
+    proxy_pass http://127.0.0.1:{{BACKEND_PORT}};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+}
+
+# 4. 业务接口与被调用方受控命名空间（/integration/metaos/**）
+location ^~ /{{APP_CODE}}/api/ {
+    proxy_pass http://127.0.0.1:{{BACKEND_PORT}};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_read_timeout 120s;
+}
+
+location ^~ /{{APP_CODE}}/integration/metaos/ {
+    proxy_pass http://127.0.0.1:{{BACKEND_PORT}};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-MetaOS-Identity $http_x_metaos_identity;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+}
+
+# 5. 前端静态构建产物（immutable 资产缓存 + SPA 回退）
+location ^~ /{{APP_CODE}}/assets/ {
+    alias /data/metaos/apps/{{APP_CODE}}/dist/assets/;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+}
+
+location ^~ /{{APP_CODE}}/ {
+    alias /data/metaos/apps/{{APP_CODE}}/dist/;
+    try_files $uri $uri/ /{{APP_CODE}}/index.html;
+    add_header Cache-Control "no-cache" always;
+    add_header Content-Security-Policy "frame-ancestors 'self' http://metaos.meta-gravity.com; object-src 'none'; base-uri 'self'" always;
+}

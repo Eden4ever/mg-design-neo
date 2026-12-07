@@ -1,29 +1,26 @@
 {
   "name": "mg-design-neo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "MetaOS 前端公共壳与各应用前端（Vue 3 + Element Plus）",
+  "description": "MetaOS 全栈公共壳：租户、角色、菜单、权限，以及全部原生接入交互",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "workspaces": [
     "packages/*",
     "apps/*"
   ],
   "scripts": {
-    "lint": "eslint .",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test": "node --test apps/*/test/*.test.mjs",
-    "build": "npm run build -w @mg/app-token-one",
-    "check": "npm run lint && npm run build && npm test",
-    "dev:token-one": "npm run dev -w @mg/app-token-one"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-strip-types --test packages/server/test/*.test.ts packages/ui/test/*.test.ts apps/smrq-dashboard/test/*.test.ts",
+    "build": "npm run build -w @mg-design/server && npm run build -w @mg-design/ui && npm run build -w @mg-design/app-demo && npm run build -w @mg-design/app-smrq-dashboard",
+    "check": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
-    "@eslint/js": "^9.17.0",
-    "eslint": "^9.17.0",
-    "eslint-plugin-vue": "^9.32.0",
-    "prettier": "^3.4.2"
+    "@types/node": "^22.10.2",
+    "@types/react": "19.0.2",
+    "@types/react-dom": "19.0.2",
+    "typescript": "^5.7.2"
   }
 }

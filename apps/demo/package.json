@@ -1,0 +1,22 @@
+{
+  "name": "@mg-design/app-demo",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "server": "node --experimental-strip-types src/dev-server.ts"
+  },
+  "dependencies": {
+    "@mg-design/server": "*",
+    "@mg-design/ui": "*",
+    "antd": "^5.22.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.5"
+  }
+}

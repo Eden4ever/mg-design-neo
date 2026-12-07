@@ -4,6 +4,5 @@
   "semi": true,
   "trailingComma": "all",
   "arrowParens": "always",
-  "endOfLine": "lf",
-  "vueIndentScriptAndStyle": false
+  "endOfLine": "lf"
 }

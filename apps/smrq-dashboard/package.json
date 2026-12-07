@@ -1,0 +1,28 @@
+{
+  "name": "@mg-design/app-smrq-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "server": "node --experimental-strip-types src/server/index.ts",
+    "publish:local": "node --experimental-strip-types src/local/publish.ts",
+    "test": "node --experimental-strip-types --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@mg-design/server": "*",
+    "@mg-design/ui": "*",
+    "antd": "^5.22.6",
+    "echarts": "^6.1.0",
+    "pg": "^8.23.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.5"
+  }
+}
